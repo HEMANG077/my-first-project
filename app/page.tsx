@@ -4,7 +4,7 @@ import { useUser, Show, SignInButton, SignUpButton, SignOutButton } from "@clerk
 import {
   MoonIcon, SunIcon, X, Plus, Minus, Check, Save, History, Dumbbell,
   Trash2, FlameIcon, ChevronLeft, ChevronRight, Calendar as CalendarIcon,
-  Trophy, Droplet, TrendingUp, TrendingDown, Target, Scale, LogOut, RotateCcw, Settings
+  Trophy, Droplet, TrendingUp, TrendingDown, Target, Scale, LogOut, RotateCcw, Settings, Menu
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react"
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
@@ -142,7 +142,7 @@ function BackgroundLayer({ isDarkMode }: { isDarkMode: boolean }) {
     <>
       <div
         style={{ backgroundImage: `url('${YOUR_BACKGROUND_IMAGE_URL}')` }}
-        className={`absolute inset-0 bg-cover bg-center bg-no-repeat z-0 ${
+        className={`absolute -inset-12 bg-cover bg-center bg-no-repeat z-0 blur-md ${
           isDarkMode ? "grayscale brightness-[0.65] contrast-[1.2]" : "grayscale brightness-[0.8] contrast-[1.05]"
         }`}
       />
@@ -175,6 +175,8 @@ export default function Page() {
   const [configuringExerciseId, setConfiguringExerciseId] = useState<string | null>(null);
   const [setCountInput, setSetCountInput] = useState<string>("3");
   const [tempSetsDetails, setTempSetsDetails] = useState<SetDetail[]>([]);
+  const [isAddingCustom, setIsAddingCustom] = useState(false);
+  const [customExerciseName, setCustomExerciseName] = useState<string>("");
 
   // Calendar Navigation States
   const [currentCalendarDate, setCurrentCalendarDate] = useState(new Date());
@@ -208,6 +210,7 @@ export default function Page() {
 
   // ===== Body weight tracking state =====
   const [weightLog, setWeightLog] = useState<WeightEntry[]>([]);
+  const [bestStreak, setBestStreak] = useState<number>(0);
   const [newWeightInput, setNewWeightInput] = useState<string>("");
 
   // ===== Water intake tracking state =====
@@ -222,6 +225,7 @@ export default function Page() {
 
   // ===== Settings panel state =====
   const [showSettings, setShowSettings] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [editDisplayName, setEditDisplayName] = useState<string>("");
   const [settingsSaved, setSettingsSaved] = useState(false);
 
@@ -237,6 +241,7 @@ export default function Page() {
       if (saved.weeklyActivity) setWeeklyActivity(saved.weeklyActivity);
       if (saved.weightLog) setWeightLog(saved.weightLog);
       if (typeof saved.waterGlasses === "number") setWaterGlasses(saved.waterGlasses);
+      if (typeof saved.bestStreak === "number") setBestStreak(saved.bestStreak);
       if (typeof saved.isDarkMode === "boolean") setIsDarkMode(saved.isDarkMode);
       if (saved.profile) setProfile(saved.profile);
       else setOnboardDisplayName(user.firstName || "");
@@ -275,13 +280,14 @@ export default function Page() {
             waterGlasses,
             isDarkMode,
             profile,
+            bestStreak,
           },
         },
       }).catch((err) => console.error("Failed to save dashboard data:", err));
     }, 800);
 
     return () => clearTimeout(timeout);
-  }, [muscles, myExercises, workoutHistoryLog, weeklyActivity, weightLog, waterGlasses, isDarkMode, profile, user]);
+  }, [muscles, myExercises, workoutHistoryLog, weeklyActivity, weightLog, waterGlasses, isDarkMode, profile, bestStreak, user]);
 
   useEffect(() => {
     const desiredSets = Math.max(1, parseInt(setCountInput) || 1);
@@ -316,6 +322,7 @@ export default function Page() {
       }
     } else {
       setConfiguringExerciseId(exercise.id);
+      setIsAddingCustom(false);
       setSetCountInput("3");
       setTempSetsDetails([
         { setNumber: 1, reps: 10, weight: "" },
@@ -323,6 +330,18 @@ export default function Page() {
         { setNumber: 3, reps: 10, weight: "" }
       ]);
     }
+  };
+
+  const startAddCustomExercise = () => {
+    setIsAddingCustom(true);
+    setConfiguringExerciseId(null);
+    setCustomExerciseName("");
+    setSetCountInput("3");
+    setTempSetsDetails([
+      { setNumber: 1, reps: 10, weight: "" },
+      { setNumber: 2, reps: 10, weight: "" },
+      { setNumber: 3, reps: 10, weight: "" }
+    ]);
   };
 
   const removeExercise = (muscleId: string, exerciseName: string) => {
@@ -412,6 +431,17 @@ export default function Page() {
     });
 
     setConfiguringExerciseId(null);
+  };
+
+  // A custom exercise is just a name that isn't in EXERCISE_DATABASE — reuse
+  // the exact same save logic since saveConfiguredExercise already accepts
+  // any exercise name string, not just ones from the built-in list.
+  const saveCustomExercise = () => {
+    const trimmed = customExerciseName.trim();
+    if (!trimmed) return;
+    saveConfiguredExercise(trimmed);
+    setIsAddingCustom(false);
+    setCustomExerciseName("");
   };
 
   // Calendar Engine Core Math
@@ -518,6 +548,7 @@ export default function Page() {
     setWeeklyActivity(prev => prev.map(a => ({ ...a, completed: false })));
     setWeightLog([]);
     setWaterGlasses(0);
+    setBestStreak(0);
     setYesterdayWorkout(null);
     setProfile(null);
     setOnboardHeight("");
@@ -590,6 +621,11 @@ export default function Page() {
   const currentStreak = daysOffCount > 2 ? 0 : completedDaysCount;
   const totalLiveExercises = Object.values(myExercises).flat().length;
 
+  // Keep bestStreak as the highest currentStreak ever observed (only ever goes up)
+  useEffect(() => {
+    if (currentStreak > bestStreak) setBestStreak(currentStreak);
+  }, [currentStreak, bestStreak]);
+
   const quickStats = useMemo(() => [
     { label: "Workouts This Month", value: workoutsThisMonth, icon: CalendarIcon, accent: "text-[#007eff]" },
     { label: "Volume Logged Today", value: `${totalVolumeToday.toLocaleString()} kg`, icon: Target, accent: "text-emerald-500" },
@@ -598,7 +634,7 @@ export default function Page() {
   ], [workoutsThisMonth, totalVolumeToday, currentStreak, totalLiveExercises]);
 
   const authScreen = (
-    <div className={`min-h-screen flex items-center justify-center relative transition-colors duration-300 ${
+    <div className={`min-h-screen overflow-hidden flex items-center justify-center relative transition-colors duration-300 ${
       isDarkMode ? "bg-neutral-950 dark text-neutral-50" : "bg-neutral-100 text-neutral-900"
     }`}>
       <BackgroundLayer isDarkMode={isDarkMode} />
@@ -637,7 +673,7 @@ export default function Page() {
   );
 
   const loadingScreen = (
-    <div className={`min-h-screen flex items-center justify-center relative transition-colors duration-300 ${
+    <div className={`min-h-screen overflow-hidden flex items-center justify-center relative transition-colors duration-300 ${
       isDarkMode ? "bg-neutral-950 dark text-neutral-50" : "bg-neutral-100 text-neutral-900"
     }`}>
       <div className="flex flex-col items-center gap-3">
@@ -648,7 +684,7 @@ export default function Page() {
   );
 
   const onboardingScreen = (
-    <div className={`min-h-screen flex items-center justify-center relative transition-colors duration-300 ${
+    <div className={`min-h-screen overflow-hidden flex items-center justify-center relative transition-colors duration-300 ${
       isDarkMode ? "bg-neutral-950 dark text-neutral-50" : "bg-neutral-100 text-neutral-900"
     }`}>
       <BackgroundLayer isDarkMode={isDarkMode} />
@@ -726,8 +762,10 @@ export default function Page() {
 
       <Sidebar
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={(tab) => { setActiveTab(tab); setIsMobileMenuOpen(false); }}
         profile={profile}
+        isMobileOpen={isMobileMenuOpen}
+        onCloseMobile={() => setIsMobileMenuOpen(false)}
         onOpenSettings={() => {
           setEditDisplayName(profile?.displayName || "");
           setSettingsSaved(false);
@@ -735,7 +773,15 @@ export default function Page() {
         }}
       />
 
-      <main className="relative flex-1 p-8 flex flex-col gap-8 overflow-y-auto h-screen transition-colors duration-300 z-20">
+      <main className="relative flex-1 p-4 md:p-8 flex flex-col gap-8 overflow-y-auto h-screen transition-colors duration-300 z-20">
+        <button
+          onClick={() => setIsMobileMenuOpen(true)}
+          className="md:hidden flex items-center gap-2 self-start px-3 py-2 rounded-lg bg-white/90 dark:bg-neutral-900/80 border border-neutral-200/60 dark:border-neutral-800/60 text-black dark:text-white font-semibold text-sm"
+        >
+          <Menu className="w-4 h-4" />
+          Menu
+        </button>
+
         <div className="max-w-5xl w-full mx-auto flex flex-col gap-8">
 
           {activeTab === "home" ? (
@@ -752,7 +798,7 @@ export default function Page() {
                 ))}
               </section>
 
-              <StreakTracker />
+              <StreakTracker weeklyActivity={weeklyActivity} currentStreak={currentStreak} bestStreak={bestStreak} />
 
               <MuscleSelection
                 muscles={muscles}
@@ -760,6 +806,7 @@ export default function Page() {
                 onSelectMuscle={(muscle: MuscleGroup) => {
                   setSelectedMuscle(muscle);
                   setConfiguringExerciseId(null);
+                  setIsAddingCustom(false);
                 }}
                 onToggleMuscle={toggleMuscle}
               />
@@ -1142,6 +1189,84 @@ export default function Page() {
                   </div>
                 );
               })}
+
+              {/* Add a custom exercise not in our built-in list */}
+              <div className={`w-full flex flex-col p-4 rounded-xl border border-dashed ${
+                isAddingCustom ? "border-[#007eff] bg-[#007eff]/5" : "border-neutral-300 dark:border-neutral-700 bg-white/40 dark:bg-neutral-800/20"
+              }`}>
+                {!isAddingCustom ? (
+                  <button
+                    onClick={startAddCustomExercise}
+                    className="w-full flex items-center justify-center gap-2 text-sm font-semibold text-black dark:text-white"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Add Custom Exercise
+                  </button>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    <input
+                      type="text"
+                      autoFocus
+                      value={customExerciseName}
+                      onChange={(e) => setCustomExerciseName(e.target.value)}
+                      placeholder="Exercise name"
+                      className="w-full px-3 py-2 text-sm font-semibold border rounded-lg bg-white dark:bg-neutral-900 border-neutral-300 dark:border-neutral-700 outline-none focus:border-[#007eff]"
+                    />
+
+                    <div className="flex items-center justify-between bg-neutral-100 dark:bg-neutral-900/60 p-2 rounded-lg">
+                      <label className="text-xs font-bold text-black dark:text-white">Total Sets:</label>
+                      <input
+                        type="number"
+                        value={setCountInput}
+                        onChange={(e) => setSetCountInput(e.target.value)}
+                        className="w-14 px-2 py-0.5 text-center text-xs font-bold border rounded bg-white dark:bg-neutral-800 border-neutral-300 dark:border-neutral-700"
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-2 max-h-48 overflow-y-auto">
+                      {tempSetsDetails.map((set, index) => (
+                        <div key={index} className="flex items-center justify-between gap-3 bg-white/80 dark:bg-neutral-900/60 p-2 rounded-lg border">
+                          <span className="text-xs font-black text-[#007eff] w-12">Set {set.setNumber}</span>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="number"
+                              placeholder="10"
+                              value={set.reps || ""}
+                              onChange={(e) => handleSetDetailChange(index, "reps", e.target.value)}
+                              className="w-12 px-1 py-0.5 text-center text-xs border rounded dark:bg-neutral-900 font-semibold"
+                            />
+                            <span className="text-[10px] text-black dark:text-white font-bold uppercase">Reps</span>
+                            <input
+                              type="text"
+                              placeholder="BW"
+                              value={set.weight}
+                              onChange={(e) => handleSetDetailChange(index, "weight", e.target.value)}
+                              className="w-14 px-1 py-0.5 text-center text-xs border rounded dark:bg-neutral-900 font-semibold"
+                            />
+                            <span className="text-[10px] text-black dark:text-white font-bold uppercase">kg</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setIsAddingCustom(false)}
+                        className="flex-1 py-2 border border-neutral-300 dark:border-neutral-700 text-black dark:text-white rounded-xl text-xs font-bold"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={saveCustomExercise}
+                        disabled={!customExerciseName.trim()}
+                        className="flex-1 py-2 bg-[#007eff] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-40"
+                      >
+                        <Save className="w-3.5 h-3.5" /> Save
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
