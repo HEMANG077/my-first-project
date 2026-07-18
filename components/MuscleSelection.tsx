@@ -50,7 +50,7 @@ export default function MuscleSelection({
                   className={`w-full aspect-square flex flex-col items-center justify-center rounded-xl border p-4 text-center transition-colors active:scale-95 ${
                     muscle.completed
                       ? "bg-[#007eff]/10 border-[#007eff] text-[#007eff] dark:bg-[#007eff]/20 dark:text-blue-400 shadow-md"
-                      : "bg-white/50 border-neutral-200/40 text-neutral-700 hover:bg-white/80 hover:border-neutral-300 dark:bg-neutral-800/40 dark:border-neutral-700/40 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
+                      : "bg-white/85 border-neutral-200/60 text-black hover:bg-white dark:bg-neutral-800/70 dark:border-neutral-700/60 dark:text-white dark:hover:bg-neutral-800/90"
                   }`}
                 >
                   <span className="font-bold text-base">{muscle.name}</span>
@@ -69,7 +69,7 @@ export default function MuscleSelection({
                   className={`absolute top-2 right-2 w-5 h-5 rounded-full border cursor-pointer flex items-center justify-center transition-colors ${
                     muscle.completed
                       ? "bg-[#007eff] border-[#007eff] text-white"
-                      : "bg-neutral-200/50 border-neutral-300 dark:bg-neutral-800/50 dark:border-neutral-600"
+                      : "bg-white border-2 border-neutral-400 dark:bg-neutral-800 dark:border-neutral-500"
                   }`}
                 >
                   {muscle.completed && <Check className="w-3 h-3 stroke-[3]" />}

@@ -142,11 +142,11 @@ function BackgroundLayer({ isDarkMode }: { isDarkMode: boolean }) {
     <>
       <div
         style={{ backgroundImage: `url('${YOUR_BACKGROUND_IMAGE_URL}')` }}
-        className={`absolute -inset-12 bg-cover bg-center bg-no-repeat z-0 blur-md ${
-          isDarkMode ? "grayscale brightness-[0.65] contrast-[1.2]" : "grayscale brightness-[0.8] contrast-[1.05]"
+        className={`absolute -inset-8 bg-cover bg-center bg-no-repeat z-0 blur-sm ${
+          isDarkMode ? "grayscale brightness-[0.55] contrast-[1.2]" : "grayscale brightness-[0.7] contrast-[1.05]"
         }`}
       />
-      <div className={`absolute inset-0 z-10 ${isDarkMode ? "bg-neutral-950/50" : "bg-white/20"}`} />
+      <div className={`absolute inset-0 z-10 ${isDarkMode ? "bg-neutral-950/55" : "bg-white/35"}`} />
     </>
   );
 }
@@ -228,6 +228,8 @@ export default function Page() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [editDisplayName, setEditDisplayName] = useState<string>("");
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState<string>("");
 
   // ===== Load this user's saved data once Clerk has resolved who's signed in =====
   useEffect(() => {
@@ -555,6 +557,34 @@ export default function Page() {
     setOnboardWeight("");
     setOnboardError("");
     setShowSettings(false);
+  };
+
+  // ===== Permanently delete the account itself (not just the app data) =====
+  const handleDeleteAccount = async () => {
+    if (!user) return;
+
+    const firstConfirm = window.confirm(
+      "This permanently deletes your account and everything in it — workouts, weight history, water logs, your profile, all of it. This cannot be undone. Are you sure?"
+    );
+    if (!firstConfirm) return;
+
+    const typed = window.prompt('This is permanent. Type "DELETE" (all caps) to confirm.');
+    if (typed !== "DELETE") return;
+
+    setIsDeletingAccount(true);
+    setDeleteAccountError("");
+
+    try {
+      await user.delete();
+      // Once deleted, Clerk clears the session client-side and <Show when="signed-in">
+      // automatically falls back to the sign-in screen — no manual redirect needed.
+    } catch (err) {
+      console.error("Failed to delete account:", err);
+      setDeleteAccountError(
+        "Couldn't delete your account. This usually means account self-deletion isn't enabled yet in the Clerk Dashboard."
+      );
+      setIsDeletingAccount(false);
+    }
   };
 
   const addWeightEntry = () => {
@@ -1323,6 +1353,24 @@ export default function Page() {
                   Sign Out
                 </button>
               </SignOutButton>
+            </div>
+
+            <div className="flex flex-col gap-2 pt-4 border-t border-neutral-200/60 dark:border-neutral-800/60">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-red-500 dark:text-red-400">Danger Zone</span>
+              <button
+                onClick={handleDeleteAccount}
+                disabled={isDeletingAccount}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition-colors disabled:opacity-50"
+              >
+                <Trash2 className="w-4 h-4" />
+                {isDeletingAccount ? "Deleting..." : "Delete Account Permanently"}
+              </button>
+              {deleteAccountError && (
+                <p className="text-xs font-semibold text-red-500">{deleteAccountError}</p>
+              )}
+              <p className="text-[10px] text-black dark:text-white">
+                This deletes your account and all data. There's no way to undo this.
+              </p>
             </div>
           </div>
         </div>
