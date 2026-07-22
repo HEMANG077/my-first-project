@@ -214,7 +214,7 @@ export default function Page() {
   const [newWeightInput, setNewWeightInput] = useState<string>("");
 
   // ===== Water intake tracking state =====
-  const [waterGlasses, setWaterGlasses] = useState<number>(0);
+  const [waterIntakeLog, setWaterIntakeLog] = useState<Record<string, number>>({});
 
   // ===== Onboarding / profile state =====
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -242,7 +242,7 @@ export default function Page() {
       if (saved.workoutHistoryLog) setWorkoutHistoryLog(saved.workoutHistoryLog);
       if (saved.weeklyActivity) setWeeklyActivity(saved.weeklyActivity);
       if (saved.weightLog) setWeightLog(saved.weightLog);
-      if (typeof saved.waterGlasses === "number") setWaterGlasses(saved.waterGlasses);
+      if (saved.waterIntakeLog) setWaterIntakeLog(saved.waterIntakeLog);
       if (typeof saved.bestStreak === "number") setBestStreak(saved.bestStreak);
       if (typeof saved.isDarkMode === "boolean") setIsDarkMode(saved.isDarkMode);
       if (saved.profile) setProfile(saved.profile);
@@ -279,7 +279,7 @@ export default function Page() {
             workoutHistoryLog,
             weeklyActivity,
             weightLog,
-            waterGlasses,
+            waterIntakeLog,
             isDarkMode,
             profile,
             bestStreak,
@@ -289,7 +289,7 @@ export default function Page() {
     }, 800);
 
     return () => clearTimeout(timeout);
-  }, [muscles, myExercises, workoutHistoryLog, weeklyActivity, weightLog, waterGlasses, isDarkMode, profile, bestStreak, user]);
+  }, [muscles, myExercises, workoutHistoryLog, weeklyActivity, weightLog, waterIntakeLog, isDarkMode, profile, bestStreak, user]);
 
   useEffect(() => {
     const desiredSets = Math.max(1, parseInt(setCountInput) || 1);
@@ -549,7 +549,7 @@ export default function Page() {
     setWorkoutHistoryLog({});
     setWeeklyActivity(prev => prev.map(a => ({ ...a, completed: false })));
     setWeightLog([]);
-    setWaterGlasses(0);
+    setWaterIntakeLog({});
     setBestStreak(0);
     setYesterdayWorkout(null);
     setProfile(null);
@@ -611,8 +611,11 @@ export default function Page() {
     [weightLog]
   );
 
-  const addWater = () => setWaterGlasses(prev => prev + 1);
-  const removeWater = () => setWaterGlasses(prev => Math.max(0, prev - 1));
+  const todayKey = new Date().toISOString().split('T')[0];
+  const waterGlasses = waterIntakeLog[todayKey] || 0;
+
+  const addWater = () => setWaterIntakeLog(prev => ({ ...prev, [todayKey]: (prev[todayKey] || 0) + 1 }));
+  const removeWater = () => setWaterIntakeLog(prev => ({ ...prev, [todayKey]: Math.max(0, (prev[todayKey] || 0) - 1) }));
   const waterPercent = Math.min(100, Math.round((waterGlasses / WATER_TARGET_GLASSES) * 100));
 
   const personalRecords = useMemo(() => Object.entries(myExercises).flatMap(([muscleId, exercises]) =>
